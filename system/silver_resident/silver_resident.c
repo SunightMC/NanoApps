@@ -134,8 +134,14 @@ static void hb_netd_trace(const char *tag, uint32_t a, uint32_t b)
     hb_trace_log(tag, a, b);
 }
 
-static hb_netd_host_t s_netd_host = { HB_NETD_HOST_MAGIC, 3u, hb_netd_trace,
-                                     hb_host_unix_time, hb_host_entropy, 0, hb_fs_read };
+/* netd takes its TLS working memory from the OS heap the first time an app opens a TLS
+ * connection, and hands it back when it unloads. */
+static void *hb_netd_alloc(uint32_t size) { return hb_os_alloc(size); }
+static void hb_netd_release(void *p) { if (p) hb_os_free(p); }
+
+static hb_netd_host_t s_netd_host = { HB_NETD_HOST_MAGIC, 4u, hb_netd_trace,
+                                     hb_host_unix_time, hb_host_entropy, 0, hb_fs_read,
+                                     hb_netd_alloc, hb_netd_release };
 
 static void *s_net_arena;          /* netd's image, freed again when it unloads */
 

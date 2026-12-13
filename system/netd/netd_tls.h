@@ -26,5 +26,8 @@ int  netd_tls_recv(int tls, void *buf, uint32_t len);
 int  netd_tls_close(int tls);
 int  netd_tls_info(int tls, hb_tls_info_t *out);
 void netd_tls_close_all(void);
+/* Give back the working memory taken on first use. Only after netd_tls_close_all(), and
+ * only when netd is about to unload: Mbed TLS keeps pointers into it. */
+void netd_tls_release(void);
 
 #endif

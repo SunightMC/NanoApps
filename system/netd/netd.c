@@ -1099,6 +1099,7 @@ static int api_unload(void)
         if (s_lwip_started)
             fw_cond_destroy(&s_init_cond);
         netd_sys_shutdown();
+        netd_tls_release();
         fw_cond_destroy(&s_cond);
         fw_mutex_destroy(&s_lock);
         fw_mutex_destroy(&s_log_lock);

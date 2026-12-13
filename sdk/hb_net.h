@@ -303,7 +303,7 @@ typedef struct {
 #define HB_NETD_HOST_MAGIC  0x54534f48u   /* 'HOST' */
 typedef struct {
     uint32_t magic;
-    uint32_t version;            /* 3 */
+    uint32_t version;            /* 4 */
     void (*trace)(const char *tag, uint32_t a, uint32_t b);
     /* version 2: Unix time in seconds from the iPod's clock (0 if unknown), used to
      * check certificate dates, and a source of physical entropy (accelerometer and
@@ -314,6 +314,11 @@ typedef struct {
     uint32_t debug_flags;
     /* version 3: read a file (returns the bytes read, 0 if missing) for the extra roots. */
     uint32_t (*read_file)(const char *path, void *buf, uint32_t max);
+    /* version 4: carve the TLS working memory out of the OS heap the first time an app
+     * opens a TLS connection, instead of reserving it for as long as netd is loaded.
+     * alloc returns 0 when the heap is short; release gives a block back. */
+    void *(*alloc)(uint32_t size);
+    void (*release)(void *p);
 } hb_netd_host_t;
 
 typedef const hb_net_api_t *(*hb_netd_entry_t)(const hb_netd_host_t *host);

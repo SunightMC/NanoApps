@@ -50,7 +50,7 @@ typedef struct {
 } tls_session_t;
 
 static const hb_netd_host_t *s_host;
-static uint8_t  s_arena[TLS_ARENA_BYTES] __attribute__((aligned(8)));
+static uint8_t *s_arena;     /* TLS_ARENA_BYTES, from the host on first use (see setup_task) */
 static uint8_t  s_busy, s_ready, s_failed;
 static mbedtls_ssl_config s_conf;
 static mbedtls_x509_crt   s_ca;
@@ -218,7 +218,14 @@ static int setup_task(void *unused)
 {
     unsigned i, ok = 0;
     (void)unused;
-    mbedtls_memory_buffer_alloc_init(s_arena, sizeof s_arena);
+    if (!s_arena) {
+        if (!s_host || s_host->version < 4 || !s_host->alloc)
+            return -4;
+        s_arena = (uint8_t *)s_host->alloc(TLS_ARENA_BYTES);
+        if (!s_arena)
+            return -5;               /* heap is short right now; try again on the next call */
+    }
+    mbedtls_memory_buffer_alloc_init(s_arena, TLS_ARENA_BYTES);
     if (psa_crypto_init() != PSA_SUCCESS)
         return -1;
     mbedtls_ssl_config_init(&s_conf);
@@ -256,6 +263,10 @@ static int ensure_ready(void)
     if (s_failed)
         return -HB_ETLS_NOENT;
     r_setup = setup_task(NULL);
+    if (r_setup == -5) {
+        NETD_LOG("TLSNOMEM", TLS_ARENA_BYTES, 0);
+        return -HB_ENOMEM;           /* not a permanent failure: the heap may free up */
+    }
     if (r_setup != 0) {
         s_failed = 1;
         NETD_LOG("TLSINIT ", 0, 0);
@@ -571,6 +582,14 @@ int netd_tls_info(int tls, hb_tls_info_t *out)
 }
 
 /* The resident calls this when an app exits, right before closing its sockets. */
+void netd_tls_release(void)
+{
+    if (s_arena && s_host && s_host->version >= 4 && s_host->release)
+        s_host->release(s_arena);
+    s_arena = 0;
+    s_ready = 0;
+}
+
 void netd_tls_close_all(void)
 {
     int i;
